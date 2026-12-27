@@ -95,19 +95,29 @@ function spriteSources(mon, { shiny = false, animated = false } = {}) {
     return sources
 }
 
-// Gli shiny pesano 2 MB: il file si carica la prima volta che servono.
-let shinyFile
-const loadShiny = () => (shinyFile ??= new Promise(done => {
+// I file pesanti si caricano la prima volta che servono.
+const loaded = new Map()
+const loadScript = src => loaded.get(src) ?? loaded.set(src, new Promise(done => {
     const script = document.createElement('script')
-    script.src = 'data/shiny.js'
+    script.src = src
     script.onload = script.onerror = done
     document.head.append(script)
-}))
+})).get(src)
+
+const loadShiny = () => loadScript('data/shiny.js')
+
+// Nell'artefatto i Radiant animati sono a pacchetti, preparati da tools/pacchetti-radiant.mjs.
+const RADIANT_PACK = 16
+function loadRadiant(radiant) {
+    const position = Object.keys(window.RADIANT_GIF ?? {}).indexOf(radiant.n)
+    if (self.claude && position >= 0) return loadScript(`data/radiant-${Math.floor(position / RADIANT_PACK)}.js`)
+}
 
 const radiantSource = radiant => pngData(radiant.png)
 // Nella scheda il Radiant è animato, se la ROM ha la sua animazione; altrimenti resta l'immagine del catalogo.
 const radiantSources = radiant => {
-    const gif = window.RADIANT_GIF?.[radiant.n]
+    const gif = window.RADIANT_GIF?.[radiant.n], packed = window.RADIANT_PACKED?.[radiant.n]
+    if (self.claude) return [...(packed ? [`data:image/gif;base64,${packed}`] : []), radiantSource(radiant)]
     return [...(gif ? [`assets/radiant/${gif}`] : []), radiantSource(radiant)]
 }
 
@@ -508,8 +518,11 @@ function openDetail(key, { focus = true } = {}) {
 }
 
 async function showLook(mon, look) {
+    const radiant = look === 'radiant' && radiantOf(mon.k)
     if (look === 'shiny') await loadShiny()
-    if (state.open !== mon.k) return   // nel frattempo può essere cambiata la scheda
+    if (radiant) await loadRadiant(radiant)
+    // Nel frattempo può essere cambiata la scheda o la colorazione.
+    if (state.open !== mon.k || radiant && (state.look !== 'radiant' || radiantOf(mon.k) !== radiant)) return
     setSprite($('detail').querySelector('.portrait img'), mon, { shiny: look === 'shiny', radiant: look === 'radiant', animated: true })
 }
 
