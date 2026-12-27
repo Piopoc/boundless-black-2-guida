@@ -1,0 +1,6 @@
+# Salvataggi personali e copie di lavoro: non vanno mai online.
+*.sav
+*.dsv
+*.dst
+backup-originale/
+.claude/

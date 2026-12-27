@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="it" data-kyurem="nero">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Boundless Black 2</title>
+    <meta name="claude:search" content="Guida in italiano alla hackrom Pokémon Boundless Black 2: Pokédex con evoluzioni e luoghi di cattura, percorso della storia, zone, squadre degli allenatori, oggetti e MT, lista dei leggendari da spuntare, Radiant Shiny e calcolatori di probabilità per cattura e shiny. Tema chiaro e scuro con Kyurem Bianco e Kyurem Nero. Compagno di gioco, companion, walkthrough, Pokédex tracker.">
+    <meta name="description" content="Guida a Pokémon Boundless Black 2: Pokédex, percorso, zone, allenatori, oggetti, Radiant Shiny e probabilità.">
+    <link rel="icon" href="assets/dna-splicers-sprite.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@50..125,300..800&display=swap">
+    <link rel="stylesheet" href="style.css">
+    <script>
+        // Prima del primo paint, così il tema salvato non lampeggia.
+        // "reshiram" era il nome del tema chiaro nella versione precedente.
+        try { document.documentElement.dataset.kyurem = /bianco|reshiram/.test(localStorage.getItem('theme')) ? 'bianco' : 'nero' } catch {}
+    </script>
+</head>
+<body>
+    <header class="splice">
+        <h1 class="visually-hidden">Pokédex di Pokémon Boundless Black 2</h1>
+        <div class="half half-white" data-set-theme="bianco" aria-hidden="true">
+            <img src="assets/kyurem-bianco.png" alt="">
+            <span class="wordmark">Boundless</span>
+        </div>
+        <div class="half half-black" data-set-theme="nero" aria-hidden="true">
+            <img src="assets/kyurem-nero.png" alt="">
+            <span class="wordmark">Black 2</span>
+        </div>
+        <button type="button" class="splicer" id="splicer">
+            <img src="assets/dna-splicers.png" alt="">
+        </button>
+    </header>
+
+    <nav class="sections" id="sections" aria-label="Sezioni della guida"></nav>
+
+    <div class="layout" id="layout">
+        <main class="browser">
+            <div id="dex">
+                <form class="toolbar" id="filters" role="search">
+                    <div class="toolbar-main">
+                        <input type="search" id="search" placeholder="Cerca nome, numero o abilità" aria-label="Cerca nome, numero o abilità" autocomplete="off">
+                        <select id="zone" aria-label="Zona di cattura"><option value="">Tutte le zone</option></select>
+                        <select id="gen" aria-label="Generazione"><option value="">Tutte le generazioni</option></select>
+                        <select id="sort" aria-label="Ordina per"></select>
+                        <label class="check"><input type="checkbox" id="forms"> Mega e forme</label>
+                        <div class="segmented" role="group" aria-label="Vista">
+                            <button type="button" data-view="grid">Griglia</button>
+                            <button type="button" data-view="table">Tabella</button>
+                        </div>
+                    </div>
+                    <div class="type-filter" id="typeFilter" role="group" aria-label="Filtra per tipo, massimo due"></div>
+                </form>
+                <p class="summary"><span id="count" role="status"></span> <button type="button" class="link" id="reset" hidden>Azzera i filtri</button></p>
+                <div id="results"><p class="empty">Carico la guida…</p></div>
+                <div id="sentinel"></div>
+            </div>
+            <div class="page" id="page" hidden></div>
+        </main>
+        <aside class="detail" id="detail" aria-label="Scheda del Pokémon" tabindex="-1" hidden></aside>
+    </div>
+
+    <footer>
+        <p>Dati della hackrom dalla <a href="https://magickappy.github.io/boundless-black-2/docs/">guida ufficiale di magickappy</a>, aggiornati al <span id="built"></span>. Radiant Shiny di <a href="https://fari-vii.github.io/radiant-dex-bb2/">FariVII</a>, tassi del DexNav e oggetti tenuti da <a href="https://b4yaa.github.io/boundless-black-2/docs/en/">B4Ya</a>, descrizioni e sprite da <a href="https://pokeapi.co">PokéAPI</a>. Tutte le fonti sono in “Segreti e fonti”.</p>
+        <p>Guida amatoriale e gratuita, non affiliata a Nintendo, Game Freak, The Pokémon Company, né agli autori della hackrom e delle patch. Nomi e immagini appartengono ai rispettivi proprietari.</p>
+    </footer>
+
+    <script src="data/boundless.js"></script>
+    <script src="data/guide.js"></script>
+    <script src="data/radiant.js"></script>
+    <script src="data/sprites.js"></script>
+    <script src="odds.js"></script>
+    <script src="sync.js"></script>
+    <script src="script.js"></script>
+    <script src="cloud.js"></script>
+    <script src="save.js"></script>
+    <script src="advice.js"></script>
+    <script src="guide.js"></script>
+    <script src="team.js"></script>
+</body>
+</html>
