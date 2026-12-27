@@ -2,8 +2,8 @@
 // Espone lo stesso piccolo contratto del database degli artefatti (doc → onSnapshot, set, update), così sync.js non distingue i due casi.
 const CLOUD = (() => {
     // Valori pubblici per natura: la protezione sta nelle funzioni di supabase/schema.sql.
-    const PROJECT_URL = ''
-    const PUBLIC_KEY = ''
+    const PROJECT_URL = 'https://cvrfdzzjdbveiztoihja.supabase.co'
+    const PUBLIC_KEY = 'sb_publishable_iZZyWQzuIEoS1NJPrDdbQw_bZeZ7Dwm'
     const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'   // senza i, l, o, 0, 1, che si confondono
     const EVERY = 30000
 
