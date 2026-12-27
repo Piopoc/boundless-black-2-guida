@@ -2,6 +2,8 @@ const DEX = window.BOUNDLESS
 const SPRITE_URL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon'
 const HACK_IMG = `${DEX.source}img`
 const RADIANTS = Map.groupBy(window.RADIANT, r => r.k)
+// Arceus e Keldeo hanno più Radiant nella stessa scheda: vale quello scelto nell'elenco, altrimenti il primo.
+const radiantOf = key => RADIANTS.get(key)?.find(r => r.n === state.radiant) ?? RADIANTS.get(key)?.[0]
 const TYPE_COLORS = ['#9fa19f', '#ff8000', '#81b9ef', '#9141cb', '#915121', '#afa981', '#91a119', '#704170', '#60a1b8', '#e62829', '#2980ef', '#3fa129', '#fac000', '#ef4179', '#3dcef3', '#5060e1', '#624d4e', '#ef70ef']
 const STATS = ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed']
 const SEASONS = ['primavera', 'estate', 'autunno', 'inverno']
@@ -26,7 +28,7 @@ const SORTS = {
     weight: { label: 'Peso', value: m => m.wt, dir: -1 },
 }
 
-const state = { query: '', types: [], gen: '', zone: '', sort: 'dex', dir: 1, forms: false, view: load('view', 'grid'), open: null, look: 'normal', tab: 'lv', section: 'pokedex', arg: '' }
+const state = { query: '', types: [], gen: '', zone: '', sort: 'dex', dir: 1, forms: false, view: load('view', 'grid'), open: null, look: 'normal', radiant: '', tab: 'lv', section: 'pokedex', arg: '' }
 let list = []
 let shown = 0
 
@@ -103,6 +105,11 @@ const loadShiny = () => (shinyFile ??= new Promise(done => {
 }))
 
 const radiantSource = radiant => pngData(radiant.png)
+// Nella scheda il Radiant è animato, se la ROM ha la sua animazione; altrimenti resta l'immagine del catalogo.
+const radiantSources = radiant => {
+    const gif = window.RADIANT_GIF?.[radiant.n]
+    return [...(gif ? [`assets/radiant/${gif}`] : []), radiantSource(radiant)]
+}
 
 function sprite(mon, options) {
     const [first, ...rest] = spriteSources(mon, options)
@@ -113,7 +120,7 @@ const guideIcon = icon => (icon ? `<img src="${window.SPRITES?.[icon] ? pngData(
 const itemIcon = name => guideIcon(DEX.items[name]?.i)
 
 function setSprite(img, mon, options) {
-    const [first, ...rest] = options?.radiant ? [radiantSource(RADIANTS.get(mon.k)[0])] : spriteSources(mon, options)
+    const [first, ...rest] = options?.radiant ? radiantSources(radiantOf(mon.k)) : spriteSources(mon, options)
     img.dataset.next = rest.join('|')
     img.src = first
 }
@@ -457,7 +464,7 @@ function openDetail(key, { focus = true } = {}) {
     const species = DEX.species[mon.d]
     const panel = $('detail')
     const position = list.findIndex(m => m.k === key)
-    const radiant = RADIANTS.get(key)?.[0]
+    const radiant = radiantOf(key)
     // Il Radiant resta scelto passando da un Pokémon all'altro, ma non tutti ne hanno uno.
     const look = state.look === 'radiant' && !radiant ? 'shiny' : state.look
     state.open = key
@@ -477,7 +484,7 @@ function openDetail(key, { focus = true } = {}) {
                 <h2>${esc(mon.n)}</h2>
                 <p><span class="num">${number(mon)}</span> ${esc(species.genus)}</p>
                 <div>${typeBadges(mon.t)}</div>
-                ${radiant ? `<p class="small"><span class="radiant-name">${esc(radiant.skin)}</span> <span class="muted">è la sua colorazione Radiant nella DEFINITIVE.</span></p>` : ''}
+                ${radiant ? `<p class="small"><span class="radiant-name">${esc(radiant.skin)}</span> <span class="muted">è la ${RADIANTS.get(key).length > 1 ? `colorazione Radiant di ${esc(radiant.n)}` : 'sua colorazione Radiant'} nella DEFINITIVE.</span></p>` : ''}
                 <p class="flavor">${esc(species.text)}</p>
                 <dl class="facts">
                     <div><dt>Altezza</dt><dd>${decimal(mon.ht)} m</dd></div>

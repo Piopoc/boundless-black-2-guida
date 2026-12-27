@@ -205,7 +205,7 @@ const warpPage = () => `<p class="prose">Il Warp Ride si apre dopo la Lega e par
 
 const RADIANT_TAGS = { starter: 'Starter', mega: 'Megaevoluzioni', regionali: 'Forme regionali', leggendari: 'Leggendari', misteriosi: 'Misteriosi', ultra: 'Ultracreature', fusioni: 'Fusioni', archeo: 'Archeorisvegli' }
 
-const radiantTile = r => `<button type="button" class="tile" data-radiant="${r.k}">
+const radiantTile = r => `<button type="button" class="tile" data-radiant="${r.k}" data-name="${esc(r.n)}">
     <img src="${radiantSource(r)}" alt="" loading="lazy"><span class="num">#${String(r.d).padStart(3, '0')}</span><strong>${esc(r.n)}</strong><span class="radiant-name small">${esc(r.skin)}</span></button>`
 
 /* ---------- Probabilità ---------- */
@@ -670,7 +670,7 @@ function buildSections() {
         const { k, go, q, set, value, radiant, dexZone } = button.dataset
         if (button.dataset.cloud) cloudAction(button.dataset.cloud)
         else if (button.dataset.forget !== undefined) forgetSave()
-        else if (radiant) { state.look = 'radiant'; openDetail(radiant) }
+        else if (radiant) { state.look = 'radiant'; state.radiant = button.dataset.name; openDetail(radiant) }
         else if (k) openDetail(k)
         else if (set) setFilter(set, value)
         else if (dexZone) { goTo('pokedex'); update({ zone: dexZone, query: '', types: [], gen: '' }) }

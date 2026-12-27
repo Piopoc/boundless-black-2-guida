@@ -22,6 +22,7 @@ Il salvataggio `.sav` viene letto nel browser e non viene mai caricato. Senza si
 ## Sviluppo
 
 - `node tools/aggiorna-dati.mjs` riscarica i dati, `node tools/scarica-sprite.mjs` le immagini
+- `node tools/radiant-animati.mjs <rom.nds>` rifà le animazioni dei Radiant dalla propria copia della DEFINITIVE
 - `node --test test/` esegue i test
 - `supabase/schema.sql` crea il database della sincronizzazione; indirizzo e chiave pubblica vanno in `cloud.js`
 
