@@ -55,6 +55,7 @@ function debounce(fn, delay) {
 }
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1)
 const number = mon => `#${String(mon.d).padStart(3, '0')}`
 const decimal = value => (value / 10).toLocaleString('it-IT', { minimumFractionDigits: 1 })
 const typeBadge = i => `<span class="type" style="--type:${TYPE_COLORS[i]}">${DEX.types[i]}</span>`
@@ -69,6 +70,30 @@ function percent(p) {
 }
 const integer = value => Math.round(value).toLocaleString('it-IT', { useGrouping: 'always' })
 const oneIn = p => `1 su ${(1 / p < 10 ? 1 / p : Math.round(1 / p)).toLocaleString('it-IT', { maximumFractionDigits: 1, useGrouping: 'always' })}`
+
+/* ---------- Nomi italiani ----------
+   I dati della guida e i calcoli usano i nomi inglesi: l'italiano, letto dalla ROM, si aggiunge solo quando si mostra. */
+
+const ROM = window.GAME
+const ABILITY_IDS = new Map(Object.entries(DEX.abilities).map(([id, [name]]) => [name, id]))
+const NATURES = { Hardy: 'Ardita', Lonely: 'Schiva', Brave: 'Audace', Adamant: 'Decisa', Naughty: 'Birbona', Bold: 'Sicura', Docile: 'Docile', Relaxed: 'Placida', Impish: 'Scaltra', Lax: 'Fiacca', Timid: 'Timida', Hasty: 'Lesta', Serious: 'Seria',
+    Jolly: 'Allegra', Naive: 'Ingenua', Modest: 'Modesta', Mild: 'Mite', Quiet: 'Quieta', Bashful: 'Ritrosa', Rash: 'Ardente', Calm: 'Calma', Gentle: 'Gentile', Sassy: 'Vivace', Careful: 'Cauta', Quirky: 'Furba' }
+
+const moveName = id => ROM.moves[id]?.[0] ?? DEX.moves[id]?.[0] ?? `Mossa ${id}`
+const itemName = name => ROM.items[ROM.names[name]]?.[0] ?? name
+// "Damp / Cloud Nine": la guida non sa quale delle due abbia il Pokémon.
+const abilityName = name => name.split(' / ').map(part => ROM.abilities[ABILITY_IDS.get(part)]?.[0] ?? part).join(' / ')
+const withEnglish = (italian, english) => `<strong>${esc(italian)}</strong>${english && english !== italian ? ` <span class="small muted">${esc(english)}</span>` : ''}`
+
+// MT01–92, poi le MN, MT93–95 e quelle nuove della hackrom.
+const machineName = id => (id >= 328 && id <= 419 ? `TM${String(id - 327).padStart(2, '0')}` : id >= 420 && id <= 425 ? `HM0${id - 419}` : id >= 618 && id <= 620 ? `TM${id - 525}`
+    : id >= 1024 && id <= 1177 ? `TM${id - 928}` : id === 1178 ? 'HM07' : null)
+const MACHINE_MOVES = new Map(DEX.mons.flatMap(m => m.tm ?? []))
+const machineLabel = name => name.replace(/^TM/, 'MT').replace(/^HM/, 'MN')
+const itemLabel = id => {
+    const move = MACHINE_MOVES.get(machineName(id))
+    return `${ROM.items[id]?.[0] ?? `Strumento ${id}`}${move ? ` ${moveName(move)}` : ''}`
+}
 
 /* ---------- Immagini ---------- */
 
@@ -127,7 +152,8 @@ function sprite(mon, options) {
 }
 
 const guideIcon = icon => (icon ? `<img src="${window.SPRITES?.[icon] ? pngData(window.SPRITES[icon]) : `${HACK_IMG}/${icon}.png`}" alt="" loading="lazy">` : '')
-const itemIcon = name => guideIcon(DEX.items[name]?.i)
+const itemPicture = id => (window.ROM_IMAGES.items[id] ? `<img src="${pngData(window.ROM_IMAGES.items[id])}" alt="" loading="lazy">` : '')
+const itemIcon = name => itemPicture(ROM.names[name]) || guideIcon(DEX.items[name]?.i)
 
 function setSprite(img, mon, options) {
     const [first, ...rest] = options?.radiant ? radiantSources(radiantOf(mon.k)) : spriteSources(mon, options)
@@ -146,7 +172,7 @@ document.addEventListener('error', ({ target }) => {
 /* ---------- Elenco ---------- */
 
 const abilityNames = mon => [...mon.a, mon.h].filter(Boolean).map(id => DEX.abilities[id]?.[0] ?? '')
-const searchText = new Map(DEX.mons.map(m => [m.k, [m.n, ...abilityNames(m)].join('|').toLowerCase()]))
+const searchText = new Map(DEX.mons.map(m => [m.k, [m.n, ...abilityNames(m), ...abilityNames(m).map(abilityName)].join('|').toLowerCase()]))
 
 const encountersIn = (mon, zone) => (DEX.wild[mon.k] ?? []).filter(e => e.z === zone)
 
@@ -245,11 +271,14 @@ function evolutionFamily(key) {
 const monButton = (key, currentKey) =>
     `<button type="button" class="mon" data-k="${key}"${key === currentKey ? ' aria-current="true"' : ''}>${sprite(byKey.get(key))}${esc(byKey.get(key).n)}</button>`
 
+// "Usa Fire Stone" con il nome italiano dello strumento.
+const evolutionText = e => [...(e.items ?? []), 'Linking Cord'].reduce((text, name) => text.replace(name, itemName(name)), e.how)
+
 function evolutionTree(key, currentKey, seen = new Set()) {
     if (seen.has(key)) return ''
     const path = new Set(seen).add(key)
     const branches = evolutions.filter(e => e.a === key).map(e => `
-        <li class="evo-branch"><span class="evo-how">${(e.items ?? []).map(itemIcon).join('')}${esc(e.how)}</span>${evolutionTree(e.b, currentKey, path)}</li>`).join('')
+        <li class="evo-branch"><span class="evo-how">${(e.items ?? []).map(itemIcon).join('')}${esc(evolutionText(e))}</span>${evolutionTree(e.b, currentKey, path)}</li>`).join('')
     return `<div class="evo">${monButton(key, currentKey)}${branches && `<ul class="evo-branches">${branches}</ul>`}</div>`
 }
 
@@ -258,7 +287,7 @@ const badges = when => (/badge/.test(when) ? `Da ${parseInt(when, 10)} ${parseIn
 // Gli oggetti venduti nello stesso posto finiscono in un'unica riga.
 function itemRows(names) {
     const groups = Map.groupBy(names.filter(n => DEX.items[n]), n => `${badges(DEX.items[n].b)}${DEX.items[n].w}`)
-    return [...groups].map(([where, group]) => `<li><div><strong>${group.map(n => `<span class="item">${itemIcon(n)} ${esc(n)}</span>`).join(' ')}</strong><p class="small muted">${esc(where)}</p></div></li>`).join('')
+    return [...groups].map(([where, group]) => `<li><div><strong>${group.map(n => `<span class="item">${itemIcon(n)} ${esc(itemName(n))}</span>`).join(' ')}</strong><p class="small muted">${esc(where)}</p></div></li>`).join('')
 }
 
 function evolutionSection(mon) {
@@ -278,7 +307,7 @@ function formsSection(mon) {
         const edge = formEdges.get(m.k)
         const where = (edge?.items ?? []).map(n => `${badges(DEX.items[n].b)}${esc(DEX.items[n].w)}`).join(' ')
         return `<li>${monButton(m.k)}<div>${typeBadges(m.t)}
-            ${edge ? `<p>${esc(edge.how)}</p>` : ''}${where ? `<p class="small muted">${where}</p>` : ''}</div></li>`
+            ${edge ? `<p>${esc(evolutionText(edge))}</p>` : ''}${where ? `<p class="small muted">${where}</p>` : ''}</div></li>`
     })
     const body = `<ul class="rows">${rows.slice(0, 4).join('')}</ul>`
     const rest = rows.length > 4 ? `<details><summary>Altre ${rows.length - 4} forme</summary><ul class="rows">${rows.slice(4).join('')}</ul></details>` : ''
@@ -406,7 +435,7 @@ function heldSection(mon) {
     const held = DEX.held[mon.k]
     if (!held || !DEX.wild[mon.k]) return ''
     return `<section><h3>Oggetti che può tenere</h3><ul class="rows">${held.map(([name, rate]) =>
-        `<li><span class="odds">${rate}%</span><div><strong>${esc(name)}</strong>${rate === 1 ? '<p class="small muted">Solo nell’erba scura.</p>' : ''}</div></li>`).join('')}</ul></section>`
+        `<li><span class="odds">${rate}%</span><span class="item-icon">${itemIcon(name)}</span><div>${withEnglish(itemName(name), name)}<p class="small muted">${esc(ROM.items[ROM.names[name]]?.[1])}</p>${rate === 1 ? '<p class="small muted">Solo nell’erba scura.</p>' : ''}</div></li>`).join('')}</ul></section>`
 }
 
 /* ---------- Scheda: lotta ---------- */
@@ -431,14 +460,15 @@ function statSection(mon) {
 function abilitySection(mon) {
     const entry = (id, hidden) => {
         const [name, text] = DEX.abilities[id] ?? ['Sconosciuta', '']
-        return `<div><dt>${esc(name)}${hidden ? ' <span class="muted">(nascosta)</span>' : ''}</dt><dd class="small muted">${esc(text)}</dd></div>`
+        const [italian, description] = ROM.abilities[id] ?? [name, text]
+        return `<div><dt>${withEnglish(italian, name)}${hidden ? ' <span class="muted">(nascosta)</span>' : ''}</dt><dd class="small muted">${esc(description)}</dd></div>`
     }
     return `<section><h3>Abilità</h3><dl class="abilities">${mon.a.map(id => entry(id)).join('')}${mon.h ? entry(mon.h, true) : ''}</dl></section>`
 }
 
 const MOVE_TABS = {
     lv: { label: 'Livello', head: 'Lv', rows: m => m.lv, cell: x => x || 'Evo' },
-    tm: { label: 'MT e MN', head: 'MT', rows: m => m.tm, cell: x => x },
+    tm: { label: 'MT e MN', head: 'MT', rows: m => m.tm, cell: machineLabel },
     mt: { label: 'Tutor', head: 'Dove', rows: m => m.mt, cell: x => DEX.tutors[x] },
     egg: { label: 'Uova', head: '', rows: m => m.egg?.map(id => ['', id]), cell: x => x },
 }
@@ -450,7 +480,8 @@ function moveSection(mon) {
     const [active, tab] = tabs.find(([key]) => key === state.tab) ?? tabs[0]
     const rows = tab.rows(source).filter(([, id]) => DEX.moves[id]).map(([x, id]) => {
         const [name, type, category, power, accuracy, pp] = DEX.moves[id]
-        return `<tr><td>${esc(tab.cell(x))}</td><td><strong>${esc(name)}</strong></td><td>${typeBadge(type)}</td><td>${DEX.cats[category]}</td>
+        const [, text, effects = []] = ROM.moves[id] ?? []
+        return `<tr><td>${esc(tab.cell(x))}</td><td><details class="move"><summary>${withEnglish(moveName(id), name)}</summary><p class="small">${esc(text)}</p></details>${effects.length ? `<p class="small muted">${esc(capital(effects.join(', ').toLowerCase().replace(/\bps\b/g, 'PS')))}</p>` : ''}</td><td>${typeBadge(type)}</td><td>${DEX.cats[category]}</td>
             <td class="n">${power || '–'}</td><td class="n">${accuracy && accuracy <= 100 ? accuracy : '–'}</td><td class="n">${pp}</td></tr>`
     }).join('')
     return `<h3>Mosse</h3>

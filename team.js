@@ -6,8 +6,6 @@ const EVOLUTION_ITEMS = { 80: 'Sun Stone', 81: 'Moon Stone', 82: 'Fire Stone', 8
 const BOOSTERS = { 222: ['SilverPowder', 'Bug'], 237: ['Soft Sand', 'Ground'], 238: ['Hard Stone', 'Rock'], 239: ['Miracle Seed', 'Grass'], 240: ['BlackGlasses', 'Dark'], 241: ['Black Belt', 'Fighting'], 242: ['Magnet', 'Electric'], 243: ['Mystic Water', 'Water'],
     244: ['Sharp Beak', 'Flying'], 245: ['Poison Barb', 'Poison'], 246: ['NeverMeltIce', 'Ice'], 247: ['Spell Tag', 'Ghost'], 248: ['TwistedSpoon', 'Psychic'], 249: ['Charcoal', 'Fire'], 250: ['Dragon Fang', 'Dragon'], 251: ['Silk Scarf', 'Normal'], 233: ['Metal Coat', 'Steel'] }
 const HM03 = 422
-// MT01–92, poi le MN, poi MT93–95.
-const machineName = id => (id >= 328 && id <= 419 ? `TM${String(id - 327).padStart(2, '0')}` : id >= 420 && id <= 425 ? `HM0${id - 419}` : id >= 618 && id <= 620 ? `TM${id - 525}` : null)
 
 let game = null
 try { game = JSON.parse(load('partita', 'null')) } catch { /* salvataggio illeggibile: si ricarica il file */ }
@@ -39,7 +37,7 @@ function applyTeam({ game: text = '' }) {
     gameError = ''
     filters.squadra.foe = '0'
     keepTeam(text)
-    if (state.section === 'squadra') drawPage()
+    if (['squadra', 'mappe'].includes(state.section)) drawPage()
 }
 
 /* ---------- Dal salvataggio alla guida ---------- */
@@ -81,7 +79,6 @@ for (const t of GUIDE.trainers) {
 
 /* ---------- Testi ---------- */
 
-const moveName = id => DEX.moves[id]?.[0] ?? `Mossa ${id}`
 const strike = ({ id, share }) => (id ? `${esc(moveName(id))}, ${share >= 1 ? 'KO in un colpo' : `circa ${Math.max(1, Math.round(share * 100))}% dei PS`}` : 'nessuna mossa utile')
 const names = list => list.map(n => `<strong>${esc(n)}</strong>`).join(', ').replace(/, ([^,]*)$/, ' e $1')
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -109,11 +106,11 @@ function evolutionTips(o, cap, bag) {
     return next.slice(0, 3).map(e => {
         const into = `<strong>${esc(byKey.get(e.b).n)}</strong>`
         const at = Number(e.how.match(/^Livello (\d+)/)?.[1])
-        if (at) return at <= o.level ? `Può già evolversi in ${into}: ${esc(e.how.toLowerCase())}.` : `Diventa ${into}: ${esc(e.how.toLowerCase())}${at <= cap ? ', dentro il tetto attuale' : `, oltre il tetto attuale di ${cap}`}.`
+        if (at) return at <= o.level ? `Può già evolversi in ${into}: ${esc(evolutionText(e).toLowerCase())}.` : `Diventa ${into}: ${esc(evolutionText(e).toLowerCase())}${at <= cap ? ', dentro il tetto attuale' : `, oltre il tetto attuale di ${cap}`}.`
         const need = (e.items ?? []).filter(n => DEX.items[n])
         const have = need.find(n => bag.has(n))
         const where = need[0] && DEX.items[need[0]]
-        return `Diventa ${into}: ${esc(e.how.charAt(0).toLowerCase() + e.how.slice(1))}.${have ? ` <strong>Hai già ${esc(have)}.</strong>` : where ? ` <span class="muted">${badges(where.b)}${esc(where.w)}</span>` : ''}`
+        return `Diventa ${into}: ${esc(evolutionText(e).charAt(0).toLowerCase() + evolutionText(e).slice(1))}.${have ? ` <strong>Hai già ${esc(itemName(have))}.</strong>` : where ? ` <span class="muted">${badges(where.b)}${esc(where.w)}</span>` : ''}`
     })
 }
 
@@ -130,7 +127,7 @@ function moveTips(o, best, machines, foes) {
         const [, type, category, power] = DEX.moves[id]
         const machine = o.mon.tm.find(([n, m]) => m === id && machines.has(n)) ?? best.mon.tm.find(([n, m]) => m === id && machines.has(n))
         const at = [...o.mon.lv, ...best.mon.lv].filter(([, m]) => m === id).map(([lv]) => lv).sort((a, b) => a - b)[0]
-        const how = at !== undefined && at <= o.level ? 'dal ricorda mosse, nel menu della squadra' : at !== undefined ? `a livello ${at}` : machine ? `con ${machine[0]}, che hai già` : ''
+        const how = at !== undefined && at <= o.level ? 'dal ricorda mosse, nel menu della squadra' : at !== undefined ? `a livello ${at}` : machine ? `con ${machineLabel(machine[0])}, che hai già` : ''
         return `<li>${typeBadge(type)} <strong>${esc(moveName(id))}</strong> <span class="small muted">${DEX.cats[category]}, potenza ${power}, ${how}</span></li>`
     })
 }
@@ -141,7 +138,7 @@ function memberCard(o, best, cap, bag, machines, foes) {
     const moves = moveTips(o, best, machines, foes)
     return `<li class="member advice"><button type="button" class="member-face" data-k="${o.mon.k}" aria-label="Apri ${esc(o.mon.n)}">${sprite(o.mon)}</button>
         <div><p><strong>${esc(o.mon.n)}</strong> <span class="levels">Lv ${o.level}</span></p>${typeBadges(o.mon.t)}
-        <p class="small muted">${esc(o.ability)}</p>
+        <p class="small muted">${esc(abilityName(o.ability))}</p>
         <ul class="moves">${o.moves.map(id => `<li style="--type:${TYPE_COLORS[DEX.moves[id]?.[1]]}">${esc(moveName(id))}</li>`).join('')}</ul>
         ${tips.map(t => `<p class="small">${t}</p>`).join('')}
         ${moves.length ? `<p class="small">Mosse d’attacco da aggiungere:</p><ul class="plain">${moves.join('')}</ul>` : '<p class="small muted">Ha già le mosse d’attacco migliori per questa lotta.</p>'}</div></li>`
@@ -222,19 +219,19 @@ function teamPage(f) {
     }).filter(b => b.who.length)
 
     return `${head}
-        <h3>Contro ${esc(trainer.n)}, con la squadra di adesso</h3><p class="small muted">${esc(trainer.z)}. Livelli in modalità ${MODES[filters.allenatori.mode].toLowerCase()}.</p>
+        <h3>Contro ${esc(trainerName(trainer))}, con la squadra di adesso</h3><p class="small muted">${esc(trainer.z)}. Livelli in modalità ${MODES[filters.allenatori.mode].toLowerCase()}.</p>
         ${battleList(team, foes)}
         <h3>Cambi dai box</h3>${fromBox.length ? `<ul class="rows">${swapRows(fromBox, foes)}</ul>` : `<p>${box.length ? 'Nessuno nei box migliora la squadra per questa lotta.' : 'I box sono vuoti.'}</p>`}
         <h3>Chi catturare</h3>${fromWild.length ? `<p class="small muted">Selvatici nelle zone di questa tappa o delle precedenti. Una parte della zona può essere ancora chiusa.</p><ul class="rows">${swapRows(fromWild, foes)}</ul>` : '<p>Nelle zone già aperte non c’è un selvatico che migliori la squadra per questa lotta.</p>'}
         <h3>Cosa migliorare</h3>
-        ${bare.length ? `<p>${bare.length === team.length ? 'Nessuno in squadra tiene un oggetto' : `${names(bare.map(o => o.mon.n))} senza oggetto`}.${boosts.map(b => ` Hai <strong>${esc(b.name)}</strong>, che potenzia le mosse ${b.type}: va bene su ${names(b.who)}.`).join('')}</p>` : ''}
+        ${bare.length ? `<p>${bare.length === team.length ? 'Nessuno in squadra tiene un oggetto' : `${names(bare.map(o => o.mon.n))} senza oggetto`}.${boosts.map(b => ` Hai <strong>${esc(itemName(b.name))}</strong>, che potenzia le mosse ${b.type}: va bene su ${names(b.who)}.`).join('')}</p>` : ''}
         <ul class="team">${mine.map(m => memberCard(m.o, m.fighter, cap, bag, machines, foes)).join('')}</ul>
         <h3>Punti deboli della squadra</h3>${weakText(team.map(asFighter))}
         ${box.length ? `<h3>Nei box</h3><div class="chips">${box.map(o => `<span>${smallMon(o.mon.k)}<span class="small muted">Lv ${o.level}, box ${o.box}</span></span>`).join('')}</div>` : ''}
         <h3>Come leggere i consigli</h3><p class="prose small muted">Sono stime uno contro uno, a PS pieni: contano statistiche, tipi, precisione e le abilità che annullano un tipo. Restano fuori mosse di stato, meteo, oggetti e cambi. Per i Pokémon nei box e selvatici considero il livello del tetto, le evoluzioni per livello e le MT che hai già. Gli avversari hanno IV medi, perché la guida non li dichiara.</p>`
 }
 
-const teamControls = f => (game ? `${select('foe', 'Lotta', battlesNow().map((t, i) => [i, `${t.n}, ${t.z}`]), f.foe)}
+const teamControls = f => (game ? `${select('foe', 'Lotta', battlesNow().map((t, i) => [i, `${trainerName(t)}, ${t.z}`]), f.foe)}
     ${select('badges', 'A che punto sei', BADGE_OPTIONS, f.badges)}${segmented('mode', 'Difficoltà', Object.entries(MODES), f.mode)}` : '')
 
 async function openSave(file) {
@@ -244,7 +241,8 @@ async function openSave(file) {
         const read = SAVE.read(await file.arrayBuffer())
         // Nome e statistiche si ricavano dalla guida: conservarli raddoppierebbe quasi lo spazio.
         const slim = ({ name, stats, ...mon }) => mon
-        game = { ...read, party: read.party.map(slim), boxes: read.boxes.map(slim), date: new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) }
+        const { flags, ...rest } = read
+        game = { ...rest, picked: flags.filter(flag => ITEM_FLAGS.has(flag)), party: read.party.map(slim), boxes: read.boxes.map(slim), date: new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) }
         keepTeam(teamState().game)
         SYNC.pushTeam()
         filters.squadra.foe = '0'

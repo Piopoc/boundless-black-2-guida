@@ -45,6 +45,35 @@ test('legge squadra, medaglie e ordine delle statistiche', () => {
     assert.deepEqual(first.moves, [33])
 })
 
+// La hackrom aggiunge in fondo al file due copie dei suoi dati: una parte di lunghezza variabile, poi blocchi con etichetta.
+function addExtra(file, at, age, blocks) {
+    const parts = [Buffer.alloc(20, 7), ...Object.entries(blocks).flatMap(([name, flags]) => {
+        const head = Buffer.alloc(8), data = Buffer.alloc(0x180)
+        head.write(name, 0, 'latin1'); head.writeUInt16LE(1, 4); head.writeUInt16LE(data.length, 6)
+        for (const bit of flags) data[bit >> 3] |= 1 << (bit & 7)
+        return [head, data]
+    })]
+    const body = Buffer.concat(parts)
+    file.write('B2DEXEXT', at, 'latin1'); file.writeUInt32LE(body.length, at + 12); file.writeUInt32LE(age, at + 20)
+    body.copy(file, at + 0x80)
+}
+
+test('riconosce gli strumenti raccolti, anche quelli della hackrom', () => {
+    const plain = fakeSave()
+    plain[0x2025E + (1100 >> 3)] |= 1 << (1100 & 7)
+    assert.deepEqual(SAVE.read(buffer(plain)).flags, [1100])
+
+    const file = Buffer.concat([plain, Buffer.alloc(0x80000)])
+    addExtra(file, 0x80000, 8, { EVNT: [0xB6], TMHM: [3], RGNF: [2] })
+    addExtra(file, 0xA0000, 7, { EVNT: [1] })   // copia più vecchia: non conta
+    assert.deepEqual(SAVE.read(buffer(file)).flags, [1100, 0x30B6, 0x3402])
+
+    file.writeUInt32LE(9, 0xA0000 + 20)
+    assert.deepEqual(SAVE.read(buffer(file)).flags, [1100, 0x3001])
+    file.writeUInt32LE(0xFFFFFF, 0xA0000 + 12)   // lunghezza impossibile: si torna all'altra copia
+    assert.deepEqual(SAVE.read(buffer(file)).flags, [1100, 0x30B6, 0x3402])
+})
+
 test('rifiuta file sbagliati o rovinati invece di inventare una squadra', () => {
     assert.throws(() => SAVE.read(new ArrayBuffer(100)), /troppo piccolo/)
     assert.throws(() => SAVE.read(new ArrayBuffer(0x80000)), /Non riconosco/)

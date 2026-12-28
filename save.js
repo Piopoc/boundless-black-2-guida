@@ -62,6 +62,43 @@ const SAVE = (() => {
         return ids
     }
 
+    /* ---------- Segnali ----------
+       Ogni strumento a terra o nascosto accende un segnale quando lo si raccoglie. */
+
+    const FLAGS = 0x2025E, FLAG_COUNT = 3064
+    // La hackrom tiene i suoi in due copie in fondo al file: vale quella con il numero di salvataggio più alto.
+    const EXTRA = [0x80000, 0xA0000], EXTRA_MAGIC = 'B2DEXEXT', EXTRA_HEADER = 0x80
+    const EXTRA_FLAGS = { EVNT: 0x3000, RGNF: 0x3400 }   // la prima parte finisce dove comincia la seconda
+
+    const text = (view, at, length) => String.fromCharCode(...Array.from({ length }, (_, i) => view.getUint8(at + i)))
+    const bits = (view, at, count, first) => Array.from({ length: count }, (_, i) => i).filter(i => (view.getUint8(at + (i >> 3)) >> (i & 7)) & 1).map(i => first + i)
+
+    // I blocchi con etichetta stanno dopo una parte di lunghezza variabile: sono quelli che, in fila, finiscono dove finiscono i dati.
+    function extraBlocks(view, start, end) {
+        for (let first = start; first + 8 <= end; first += 4) {
+            const blocks = new Map()
+            let at = first
+            while (at + 8 <= end && /^[A-Z]{4}$/.test(text(view, at, 4))) {
+                const size = view.getUint16(at + 6, true)
+                blocks.set(text(view, at, 4), { at: at + 8, size })
+                at += 8 + size
+            }
+            if (blocks.size && at === end) return blocks
+        }
+        return new Map()
+    }
+
+    function readFlags(view) {
+        const flags = bits(view, FLAGS, FLAG_COUNT, 0)
+        const copies = EXTRA.filter(at => at + EXTRA_HEADER <= view.byteLength && text(view, at, 8) === EXTRA_MAGIC)
+            .map(at => ({ start: at + EXTRA_HEADER, end: at + EXTRA_HEADER + view.getUint32(at + 12, true), age: view.getUint32(at + 20, true) }))
+            .filter(copy => copy.end <= view.byteLength).sort((a, b) => b.age - a.age)
+        if (!copies.length) return flags
+        const blocks = extraBlocks(view, copies[0].start, copies[0].end)
+        const own = Object.entries(EXTRA_FLAGS).flatMap(([name, first]) => (blocks.has(name) ? bits(view, blocks.get(name).at, blocks.get(name).size * 8, first) : []))
+        return [...new Set([...flags, ...own])]
+    }
+
     function read(buffer) {
         const fail = message => { throw new Error(message) }
         if (buffer.byteLength < 0x40000) fail('Il file è troppo piccolo per essere un salvataggio di Black 2.')
@@ -77,7 +114,7 @@ const SAVE = (() => {
             else if (mon) boxes.push({ ...mon, box: box + 1 })
         }
         const medals = view.getUint8(MISC + 4)
-        return { party, boxes, broken, badges: [...medals.toString(2)].filter(bit => bit === '1').length, bag: [...pocket(view, BAG, 310), ...pocket(view, TMS, 109)] }
+        return { party, boxes, broken, badges: [...medals.toString(2)].filter(bit => bit === '1').length, bag: [...pocket(view, BAG, 310), ...pocket(view, TMS, 109)], flags: readFlags(view) }
     }
 
     return { read }

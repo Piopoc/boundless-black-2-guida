@@ -41,11 +41,11 @@ function pokemonCard([key, level, delta, ability, item, nature, moves], mode) {
     const mon = byKey.get(key)
     const learned = moves.map(id => {
         const move = DEX.moves[id]
-        return move ? `<li style="--type:${TYPE_COLORS[move[1]]}" title="${DEX.types[move[1]]}">${esc(move[0])}</li>` : `<li>${esc(id)}</li>`
+        return move ? `<li style="--type:${TYPE_COLORS[move[1]]}" title="${esc([`${move[0]}, ${DEX.types[move[1]]}`, ROM.moves[id]?.[1], ROM.moves[id]?.[2].join(', ')].filter(Boolean).join('. '))}">${esc(moveName(id))}</li>` : `<li>${esc(id)}</li>`
     }).join('')
     return `<li class="member"><button type="button" class="member-face" data-k="${key}" aria-label="Apri ${esc(mon?.n ?? key)}">${mon ? sprite(mon) : ''}</button>
         <div><p><strong>${esc(mon?.n ?? key)}</strong> <span class="levels">Lv ${shownLevel(level, delta, mode)}</span></p>${mon ? typeBadges(mon.t) : ''}
-        <p class="small muted">${[ability, item && `tiene ${item}`, nature && `natura ${nature}`].filter(Boolean).map(esc).join(', ')}</p>
+        <p class="small muted">${[ability && abilityName(ability), item && `tiene ${itemName(item)}`, nature && `natura ${NATURES[nature] ?? nature}`].filter(Boolean).map(esc).join(', ')}</p>
         <ul class="moves">${learned}</ul></div></li>`
 }
 
@@ -58,11 +58,21 @@ function teamsOf(trainer, { mode, starter }) {
     })
 }
 
+// Dalla ROM, nello stesso ordine della guida: [ritratto, classe, nome, strumenti usati in lotta, premio].
+const TRAINER_ROM = new Map(GUIDE.trainers.map((t, i) => [t, ROM.trainers[i]]))
+const trainerName = t => TRAINER_ROM.get(t)[2]
+const trainerTitle = t => (t.n === 'Grunt' || !TRAINER_ROM.get(t)[1].includes(trainerName(t)) ? `${TRAINER_ROM.get(t)[1]} ${trainerName(t)}` : TRAINER_ROM.get(t)[1])
+
 function trainerCard(trainer, filters) {
+    const [face, , , used, prize] = TRAINER_ROM.get(trainer)
+    const english = trainer.n === trainer.c ? trainer.c : `${trainer.c} ${trainer.n}`
+    const uses = [...Map.groupBy(used, id => id)].map(([id, list]) => `${list.length > 1 ? `${list.length} ` : ''}${itemLabel(id)}`)
     const team = ({ label, team }) => `${label ? `<p class="variant">${esc(label)}</p>` : ''}<ul class="team">${team.map(p => pokemonCard(p, filters.mode)).join('')}</ul>`
     const [first, ...others] = teamsOf(trainer, filters)
-    return `<article class="trainer"><h3>${esc(trainer.c)} ${trainer.n === trainer.c ? '' : esc(trainer.n)}</h3>
+    return `<article class="trainer"><div class="trainer-head">${face === null ? '' : `<img class="face" src="${pngData(window.ROM_IMAGES.faces[face])}" alt="" loading="lazy">`}
+        <div><h3>${esc(trainerTitle(trainer))} ${trainerTitle(trainer) === english ? '' : `<span class="small muted">${esc(english)}</span>`}</h3>
         <p class="small muted">${[trainer.z, stageName(trainer), trainer.tag && TAGS(trainer.tag)].filter(Boolean).map(esc).join('. ')}.</p>
+        ${uses.length || prize ? `<p class="small muted">${[uses.length && `In lotta usa ${uses.join(', ')}.`, prize && `Dopo la lotta ti dà ${itemLabel(prize)}.`].filter(Boolean).map(esc).join(' ')}</p>` : ''}</div></div>
         ${team(first)}${others.length ? `<details><summary>${others.length === 1 ? 'Un’altra squadra' : `Altre ${others.length} squadre`} possibili</summary>${others.map(team).join('')}</details>` : ''}</article>`
 }
 
@@ -70,7 +80,7 @@ const TAGS = tag => tag.replace('Multi battle with', 'Lotta multipla con').repla
     .replace('Triple battle', 'Lotta tripla').replace('Rotation battle', 'Lotta a rotazione').replace(/ and /g, ' e ').replace(/ or /g, ' o ')
 const stageName = t => (t.p === 'johto' ? 'Johto' : /^Pre-/.test(t.cap) ? `Prima di ${t.cap.slice(4)}` : t.p === 'post' ? 'Dopo la Lega' : '')
 
-const trainerText = new Map(GUIDE.trainers.map(t => [t, [t.c, t.n, t.z, ...t.teams.flatMap(({ t }) => t.flat().map(p => byKey.get(p[0])?.n ?? p[0]))].join(' ').toLowerCase()]))
+const trainerText = new Map(GUIDE.trainers.map(t => [t, [t.c, t.n, t.z, ...TRAINER_ROM.get(t).slice(1, 3), placeName(placeOf(t.z)), ...t.teams.flatMap(({ t }) => t.flat().map(p => byKey.get(p[0])?.n ?? p[0]))].join(' ').toLowerCase()]))
 
 /* ---------- Percorso ---------- */
 
@@ -109,14 +119,14 @@ const JOHTO = [
     ['Red', 'Mt. Silver Summit', 'La lotta più dura del gioco: arriva fino al livello 103.'],
 ]
 
-// I luoghi senza Pokémon selvatici (città, palestre) non hanno una pagina: il collegamento porta agli allenatori.
+// I luoghi senza Pokémon selvatici portano alla mappa; quelli senza mappa (le palestre) agli allenatori.
 const placeLink = name => {
-    const index = PLACE.get(name) ?? DEX.zones.findIndex(z => placeOf(z.n) === name)
-    return `<button type="button" class="link" ${index >= 0 ? `data-go="zone/${index}"` : `data-go="allenatori" data-q="${esc(name)}"`}>${esc(name)}</button>`
+    const index = PLACE.get(name) ?? DEX.zones.findIndex(z => placeOf(z.n) === name), town = PLACE_BY_EN.get(name)
+    return `<button type="button" class="link" ${index >= 0 ? `data-go="zone/${index}"` : town ? `data-go="mappe/${mainMap(town).id}"` : `data-go="allenatori" data-q="${esc(name)}"`}>${esc(name)}</button>`
 }
 const bossLink = t => {
     const top = Math.max(...teamsOf(t, { mode: load('f:mode', 'normal'), starter: load('f:starter', '0') })[0].team.map(p => p[1]))
-    return `<li><button type="button" class="link" data-go="allenatori" data-q="${esc(`${t.n} ${t.z}`)}">${esc(t.c === t.n ? t.n : `${t.c} ${t.n}`)}</button> <span class="small muted">${esc(t.z)}, fino a Lv ${top}</span></li>`
+    return `<li><button type="button" class="link" data-go="allenatori" data-q="${esc(`${t.n} ${t.z}`)}">${esc(trainerTitle(t))}</button> <span class="small muted">${esc(t.z)}, fino a Lv ${top}</span></li>`
 }
 
 function pathPage({ badges }) {
@@ -158,7 +168,8 @@ function zonePage({ zone }) {
     const special = SPECIAL.filter(e => mentions(e.where, place))
     const loot = [...GUIDE.kit.filter(s => s.t !== 'Cheats').flatMap(s => s.rows), ...GUIDE.machines].filter(r => mentions(r.w, place))
     const trainers = GUIDE.trainers.filter(t => placeOf(t.z) === place)
-    return `<h2>${esc(n)}</h2><p class="muted">${PHASES[p]}. <button type="button" class="link" data-dex-zone="${zone}">Filtra il Pokédex per questa zona</button></p>
+    const map = MAP_OF_ZONE.get(Number(zone)) ?? (PLACE_BY_EN.has(place) && mainMap(PLACE_BY_EN.get(place)).id)
+    return `<h2>${esc(n)}</h2><p class="muted">${PLACE_BY_EN.has(place) ? `${esc(placeName(place))}. ` : ''}${PHASES[p]}. ${map ? `<button type="button" class="link" data-go="mappe/${map}">Mappa, strumenti e negozi</button>. ` : ''}<button type="button" class="link" data-dex-zone="${zone}">Filtra il Pokédex per questa zona</button></p>
         ${tables.join('')}
         ${groups.has('Hidden Grotto') || [...groups.keys()].some(m => m.startsWith('Hidden')) ? '<p class="small muted">Per gli Hidden Grotto la guida elenca i Pokémon ma non le percentuali. Vedi le <button type="button" class="link" data-go="probabilita">probabilità di rinnovo</button>.</p>' : ''}
         ${special.length ? `<h3>Incontri unici</h3><ul class="rows">${special.map(rareRow).join('')}</ul>` : ''}
@@ -170,16 +181,22 @@ function zonePage({ zone }) {
 
 const KINDS = { 'Tools': 'Strumenti e MN', 'Form Items': 'Per le forme', 'Mega Stones': 'Megapietre', 'Cosplay Pikachu Costumes': 'Costumi di Pikachu', 'Evolution Items': 'Per evolvere', 'Stat Items': 'Per le statistiche', 'Battle Items': 'Per la lotta', 'Cheats': 'Trucchi della Wii' }
 const SHARDS = { red: 'Red', blue: 'Blue', yellow: 'Yellow', green: 'Green' }
-const ITEMS = [
-    ...GUIDE.kit.flatMap(s => s.rows.map(r => ({ ...r, kind: s.t }))),
-    ...GUIDE.machines.map(r => ({ ...r, kind: 'tm' })),
+const MACHINE_IDS = new Map(Object.keys(ROM.items).map(id => [machineName(Number(id)), Number(id)]))
+const GUIDE_ITEMS = [
+    ...GUIDE.kit.flatMap(s => s.rows.map(r => ({ ...r, kind: s.t, item: ROM.names[r.n] }))),
+    ...GUIDE.machines.map(r => ({ ...r, kind: 'tm', item: MACHINE_IDS.get(r.n.split(' ')[0]) })),
     ...GUIDE.tutors.flatMap(t => t.moves.map(([id, cost]) => ({ n: DEX.moves[id]?.[0] ?? `Mossa ${id}`, w: `Tutor di ${t.z}, ${cost} ${SHARDS[t.shard]} Shard.`, id, kind: 'tutor' }))),
-].map(r => ({ ...r, text: `${r.n} ${r.w}`.toLowerCase() }))
+]
+const inGame = id => SPOTS.has(id) || SALES.has(id) || CLERK.has(id)
+// In fondo gli strumenti di cui la guida non parla, ma che nella ROM hanno un posto preciso.
+const ITEMS = [...GUIDE_ITEMS, ...Object.keys(ROM.items).map(Number).filter(id => inGame(id) && !GUIDE_ITEMS.some(r => r.item === id)).map(item => ({ item, kind: 'rom' })).toSorted((a, b) => itemLabel(a.item).localeCompare(itemLabel(b.item), 'it', { numeric: true }))]
+    .map(r => ({ ...r, text: [r.n, r.w, r.item && itemLabel(r.item), r.id && moveName(r.id), ...[...(SPOTS.get(r.item) ?? []), ...(SALES.get(r.item) ?? [])].map(s => `${s.place.n} ${s.place.en ?? ''}`)].filter(Boolean).join(' ').toLowerCase() }))
 
-function itemRow({ n, i, w, b, id }) {
+function itemRow({ n, i, w, b, id, item }) {
     const move = DEX.moves[id]
-    return `<li><span class="item-icon">${guideIcon(i)}</span><div><strong>${esc(n)}</strong>${move ? ` ${typeBadge(move[1])} <span class="small muted">${DEX.cats[move[2]]}${move[3] ? `, potenza ${move[3]}` : ''}</span>` : ''}
-        <p class="small muted">${esc(w)}</p></div><span class="small muted when">${needsText(b)}</span></li>`
+    const description = item && !move && ROM.items[item][1]
+    return `<li><span class="item-icon">${itemPicture(item) || guideIcon(i)}</span><div>${withEnglish(item ? itemLabel(item) : move ? moveName(id) : n, n)}${move ? ` ${typeBadge(move[1])} <span class="small muted">${DEX.cats[move[2]]}${move[3] ? `, potenza ${move[3]}` : ''}</span>` : ''}
+        ${description ? `<p class="small">${esc(description)}</p>` : ''}${w ? `<p class="small muted">${esc(w)}</p>` : ''}${item ? whereInGame(item) : ''}</div><span class="small muted when">${needsText(b)}</span></li>`
 }
 
 /* ---------- Rari ---------- */
@@ -320,6 +337,7 @@ const VERSIONS = [
 
 const SOURCES = [
     ['Ufficiale', external(DEX.source, 'Guida di magickappy'), 'Pokémon, incontri, allenatori, strutture, oggetti, MT nuove, leggendari, segreti.'],
+    ['Dal codice del gioco', 'ROM DEFINITIVE 1.1.0 in italiano', 'Nomi e descrizioni italiani, effetti delle mosse, prezzi e negozi, ritratti, mappe, strumenti a terra e nascosti.'],
     ['Autore della patch', external('https://fari-vii.github.io/radiant-dex-bb2/', 'Radiant Dex di FariVII'), 'Le 422 forme Radiant e le loro probabilità (Beta 3.1).'],
     ['Autore della patch', external('https://mancussso.github.io/FariVII_PatcherHub/', 'FariVII Patcher Hub'), 'Patch italiana, DEFINITIVE e il link al Discord.'],
     ['Community, dal codice del gioco', external('https://b4yaa.github.io/boundless-black-2/docs/en/', 'Guida di B4Ya'), 'Tassi shiny del DexNav, oggetti tenuti, Tutor, MT originali, ordine della storia.'],
@@ -494,6 +512,9 @@ const SECTIONS = {
         controls: f => `<select data-f="zone" aria-label="Zona">${Object.entries(PHASES).map(([phase, label]) =>
             `<optgroup label="${label}">${DEX.zones.map((z, i) => (z.p === phase ? option(i, z.n, f.zone) : '')).join('')}</optgroup>`).join('')}</select>`,
     },
+    mappe: {
+        label: 'Mappe', filters: { map: '427', size: 'fit', open: false, badges: '0' }, keep: ['badges'], arg: 'map', page: f => mapsPage(f), controls: f => mapControls(f),
+    },
     allenatori: {
         label: 'Allenatori', filters: { q: '', phase: '', boss: true, mode: 'normal', starter: '0' }, keep: ['mode', 'starter'], wrap: 'trainers',
         controls: f => `${searchBox('Cerca allenatore, luogo o Pokémon', f.q)}${select('phase', 'Parte del gioco', [['', 'Tutto il gioco'], ['pre', 'Durante la storia'], ['post', 'Dopo la Lega'], ['johto', 'Johto']], f.phase)}
@@ -509,9 +530,9 @@ const SECTIONS = {
     },
     oggetti: {
         label: 'Oggetti e MT', filters: { q: '', kind: '', reach: '' }, wrap: 'rows', element: 'ul',
-        controls: f => `${searchBox('Cerca oggetto, MT o luogo', f.q)}${select('kind', 'Categoria', [['', 'Tutte le categorie'], ...Object.entries(KINDS), ['tm', 'MT e MN'], ['tutor', 'Tutor a Shard']], f.kind)}
+        controls: f => `${searchBox('Cerca oggetto, MT o luogo', f.q)}${select('kind', 'Categoria', [['', 'Tutte le categorie'], ['rom', 'A terra, nascosti o in vendita'], ...Object.entries(KINDS), ['tm', 'MT e MN'], ['tutor', 'Tutor a Shard']], f.kind)}
             ${select('reach', 'Quando', [['', 'In tutto il gioco'], ...BADGE_OPTIONS.map(([n, label]) => [n, `Ottenibili con ${label}`])], f.reach)}`,
-        list: f => ITEMS.filter(r => (!f.kind || r.kind === f.kind) && (f.reach === '' || (r.b !== undefined && r.b <= Number(f.reach))) && has(r.text, f.q)).map(itemRow),
+        list: f => ITEMS.filter(r => (!f.kind || (f.kind === 'rom' ? inGame(r.item) : r.kind === f.kind)) && (f.reach === '' || (r.b !== undefined && r.b <= Number(f.reach))) && has(r.text, f.q)).map(itemRow),
         empty: 'Nessun oggetto trovato. Le MT originali e i Tutor non hanno un requisito dichiarato: per vederli scegli “In tutto il gioco”.',
     },
     rari: {
@@ -566,7 +587,7 @@ function goTo(target, changes = {}) {
     toTop()
 }
 
-const VALID = { zone: v => DEX.zones[v], venue: v => GUIDE.venues[v], mon: v => byKey.has(v), code: v => CLOUD.valid(v), view: v => ['storia', 'shiny', 'warp'].includes(v) }
+const VALID = { map: v => MAPS.has(Number(v)), zone: v => DEX.zones[v], venue: v => GUIDE.venues[v], mon: v => byKey.has(v), code: v => CLOUD.valid(v), view: v => ['storia', 'shiny', 'warp'].includes(v) }
 
 function show(section, value, changes = {}) {
     state.section = section
@@ -586,7 +607,7 @@ function show(section, value, changes = {}) {
 function drawPage() {
     const { label, controls, intro, page } = SECTIONS[state.section]
     const f = filters[state.section]
-    $('page').innerHTML = `<h2 class="${page === zonePage ? 'visually-hidden' : 'page-title'}">${label}</h2>
+    $('page').innerHTML = `<h2 class="${['zone', 'mappe'].includes(state.section) ? 'visually-hidden' : 'page-title'}">${label}</h2>
         ${controls ? `<form class="toolbar-main" data-filters role="search">${controls(f)}</form>` : ''}${intro ? `<div id="intro">${intro(f)}</div>` : ''}<div id="pageBody"></div>`
     drawBody()
 }
@@ -621,11 +642,13 @@ function setFilter(name, value) {
         save(`f:${name}`, value)
         for (const [id, s] of Object.entries(SECTIONS)) if (s.keep?.includes(name)) filters[id][name] = value
     }
+    if (name === 'place') filters.mappe.map = value
     if (name === 'venue') filters.strutture.tier = '0'
     if (name === 'badges') filters.squadra.foe = '0'   // le lotte cambiano con la tappa
     // Il testo ridisegna solo i risultati, così il cursore resta nella casella; gli altri filtri possono cambiare i controlli.
     if (name === 'q') return drawBody()
     drawPage()
+    if (state.section === 'mappe') centerMap()
     const control = $('page').querySelector(`[data-f="${name}"], [data-set="${name}"][data-value="${value}"]`)
     control?.focus({ preventScroll: true })
     history.replaceState(null, '', hashFor())
@@ -669,6 +692,7 @@ function buildSections() {
         if (!button) return
         const { k, go, q, set, value, radiant, dexZone } = button.dataset
         if (button.dataset.cloud) cloudAction(button.dataset.cloud)
+        else if (button.dataset.spot) showSpot(button.dataset.spot, button)
         else if (button.dataset.forget !== undefined) forgetSave()
         else if (radiant) { state.look = 'radiant'; state.radiant = button.dataset.name; openDetail(radiant) }
         else if (k) openDetail(k)
