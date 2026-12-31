@@ -316,7 +316,8 @@ const SECRETS = [
 
 const FEATURES = [
     ['Cambiare difficoltà', 'Si sceglie parlando con tua madre all’inizio. Facile e Challenge spostano i livelli avversari di 1–5; 18 lotte chiave (capipalestra, Superquattro, Iris) in Challenge hanno anche nature e oggetti migliori.'],
-    ['Tasto Select', 'Accende la corsa automatica e il Repellente infinito.'],
+    ['Tasto Select', 'Accende la corsa automatica e il Repellente infinito. Nella DEFINITIVE lo stesso menu ha anche Sposta Pokémon, Pokémon visibili sulla mappa, sfondi 3D, Cura Autonoma e Ripristina PP.'],
+    ['Cura Autonoma e Ripristina PP', 'Solo nella DEFINITIVE: ci sono nel file del 30 dicembre 2026, non in quello del 22. Usano i rimedi che hai già nella Borsa, dal menu del tasto Select: prima di consumare Vitalerba, Ceneremagica, Eteri o Elisir chiedono conferma.'],
     ['MN dalla Borsa', 'Cut, Fly, Surf e le altre si usano senza insegnarle.'],
     ['EXP Share', 'È globale: tutta la squadra cresce, senza oggetto.'],
     ['Ricorda mosse', 'È nel menu della squadra. L’interruttore della Wii aggiunge anche le mosse uovo.'],
@@ -337,9 +338,9 @@ const VERSIONS = [
 
 const SOURCES = [
     ['Ufficiale', external(DEX.source, 'Guida di magickappy'), 'Pokémon, incontri, allenatori, strutture, oggetti, MT nuove, leggendari, segreti.'],
-    ['Dal codice del gioco', 'ROM DEFINITIVE 1.1.0 in italiano', 'Nomi e descrizioni italiani, effetti delle mosse, prezzi e negozi, ritratti, mappe, strumenti a terra e nascosti.'],
+    ['Dal codice del gioco', 'ROM DEFINITIVE 1.1.0 in italiano, file del 22 e del 30 dicembre 2026 (stessi dati)', 'Nomi e descrizioni italiani, effetti delle mosse, prezzi e negozi, ritratti, mappe, strumenti a terra e nascosti.'],
     ['Autore della patch', external('https://fari-vii.github.io/radiant-dex-bb2/', 'Radiant Dex di FariVII'), 'Le 422 forme Radiant e le loro probabilità (Beta 3.1).'],
-    ['Autore della patch', external('https://mancussso.github.io/FariVII_PatcherHub/', 'FariVII Patcher Hub'), 'Patch italiana, DEFINITIVE e il link al Discord.'],
+    ['Autore della patch', external('https://mancussso.github.io/FariVII_PatcherHub/', 'FariVII Patcher Hub'), 'Patch DEFINITIVE in italiano, guida all’aggiornamento e link al Discord.'],
     ['Community, dal codice del gioco', external('https://b4yaa.github.io/boundless-black-2/docs/en/', 'Guida di B4Ya'), 'Tassi shiny del DexNav, oggetti tenuti, Tutor, MT originali, ordine della storia.'],
     ['Community', external('https://boundlessblack2guide.com/updates', 'Boundless Black 2 Guide'), 'Note delle versioni, riassunte dal Discord dell’autore.'],
     ['Gioco originale', external('https://www.dragonflycave.com/mechanics/gen-v-capturing/', 'The Cave of Dragonflies'), 'Formula di cattura della quinta generazione.'],
@@ -352,10 +353,12 @@ function secretsPage() {
         <h3>Trucchi della Wii</h3><p class="prose">Esamina la Wii nella tua camera ad Aspertia City, dopo aver ricevuto il primo Pokémon. Copia sempre il file .sav prima di usare codici esterni: quelli del Black 2 originale possono rovinare il salvataggio.</p>
         <ul class="rows">${GUIDE.kit.find(s => s.t === 'Cheats').rows.map(itemRow).join('')}</ul>
         <h3>Cose utili della hackrom</h3>${list(FEATURES)}
-        <h3>Patch italiana e DEFINITIVE</h3><div class="prose">
-            <p>La traduzione è di FariVII. Il suo Patcher Hub offre tre versioni: inglese, italiana e DEFINITIVE, tutte sulla 1.1.0. La DEFINITIVE aggiunge i Radiant Shiny, i Pokémon selvatici visibili sulla mappa, il PC ovunque, gli sfondi 3D, la cura rapida, il velocizzatore, la percentuale di cattura in lotta e la probabilità shiny nel NaviDex.</p>
+        <h3>Patch DEFINITIVE in italiano</h3><div class="prose">
+            <p>La traduzione è di FariVII. Dal 28 dicembre 2026 il suo Patcher Hub offre una sola patch, la DEFINITIVE in italiano basata sulla 1.1.0: si applica alla ROM originale di Black 2, senza passare prima dalla patch inglese e da quella italiana.</p>
+            <p>La DEFINITIVE aggiunge i Radiant Shiny, i Pokémon selvatici visibili sulla mappa, il PC ovunque, gli sfondi 3D, il velocizzatore, la cura della squadra con un tasto, il ripristino dei PP, altre informazioni nel Pokédex, gli strumenti lasciati dai Pokémon, l’efficacia delle mosse e la percentuale di cattura in lotta, e la probabilità shiny nel NaviDex.</p>
+            <p>Il file della patch cambia anche quando il numero resta 1.1.0: l’ultimo è del 30 dicembre 2026. Per aggiornare copia il file .sav, applica la patch nuova alla ROM originale, non a quella già modificata, e dai alla copia del salvataggio lo stesso nome della nuova ROM. I Save State non valgono.</p>
             <p>Esiste anche un’altra “Definitive Edition”, di Background_Border_33: è un progetto diverso, in inglese, e la sua guida non parla di Radiant.</p></div>
-        <h3>Versioni</h3>${table([['Versione', 'Data', 'Cosa cambia'], ...VERSIONS])}
+        <h3>Versioni</h3><p class="small muted">Ultima versione della hackrom: 1.1.0, controllata il 31 dicembre 2026.</p>${table([['Versione', 'Data', 'Cosa cambia'], ...VERSIONS])}
         <h3>Fonti e affidabilità</h3>${table([['Tipo', 'Fonte', 'Cosa ne ho preso'], ...SOURCES])}
         <p class="small muted">Non documentato da nessuno: le percentuali del Warp Ride e degli Hidden Grotto, dove si ottiene lo Shiny Charm, eventuali modifiche alla formula di cattura.</p>`
 }
